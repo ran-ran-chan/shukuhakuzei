@@ -1,0 +1,547 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>宿泊税 判定ツール</title>
+<style>
+  @import url('https://fonts.googleapis.com/css2?family=Noto+Sans+JP:wght@400;500;700;900&family=DM+Mono:wght@400;500&display=swap');
+
+  :root {
+    --bg: #f5f2ec;
+    --surface: #ffffff;
+    --border: #e0d9ce;
+    --text-primary: #1a1714;
+    --text-secondary: #6b6459;
+    --text-muted: #9e9186;
+    --green: #2d6a4f;
+    --green-light: #e8f4ef;
+    --green-border: #b7deca;
+    --red: #9b2335;
+    --red-light: #fdf0f2;
+    --red-border: #f0b8c0;
+    --amber: #92610a;
+    --amber-light: #fdf6e8;
+    --amber-border: #f0d99a;
+    --shadow: 0 2px 12px rgba(26,23,20,0.08);
+    --shadow-lg: 0 8px 32px rgba(26,23,20,0.12);
+    --radius: 12px;
+    --radius-sm: 8px;
+  }
+
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+
+  body {
+    font-family: 'Noto Sans JP', sans-serif;
+    background: var(--bg);
+    color: var(--text-primary);
+    min-height: 100vh;
+    padding: 24px 16px 56px;
+  }
+
+  .container { max-width: 540px; margin: 0 auto; }
+
+  .header { text-align: center; margin-bottom: 24px; }
+  .header-label {
+    display: inline-block; font-size: 11px; font-weight: 700;
+    letter-spacing: 0.12em; color: var(--text-muted); margin-bottom: 8px;
+  }
+  .header h1 { font-size: 26px; font-weight: 900; letter-spacing: -0.02em; }
+  .header .sub { font-size: 13px; color: var(--text-secondary); margin-top: 6px; }
+
+  .card {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 24px;
+    box-shadow: var(--shadow); margin-bottom: 14px;
+  }
+  .card-title {
+    font-size: 11px; font-weight: 700;
+    letter-spacing: 0.12em; color: var(--text-muted); margin-bottom: 20px;
+  }
+
+  .nights-label { font-size: 15px; font-weight: 700; display: block; margin-bottom: 6px; }
+  .nights-hint { font-size: 12px; color: var(--text-muted); display: block; margin-bottom: 12px; line-height: 1.6; }
+
+  .counter {
+    display: flex; align-items: center;
+    border: 2px solid var(--border); border-radius: var(--radius-sm);
+    overflow: hidden; background: var(--bg); height: 64px;
+  }
+  .counter-btn {
+    width: 72px; height: 100%; border: none; background: transparent;
+    font-size: 30px; font-weight: 300; color: var(--text-secondary);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none;
+    transition: background 0.1s; flex-shrink: 0;
+  }
+  .counter-btn:active { background: var(--border); }
+  .counter-center {
+    flex: 1; display: flex; align-items: baseline;
+    justify-content: center; gap: 6px;
+  }
+  .counter-num {
+    font-family: 'DM Mono', monospace; font-size: 32px; font-weight: 500;
+    color: var(--text-primary); min-width: 48px; text-align: center;
+  }
+  .counter-unit { font-size: 15px; font-weight: 700; color: var(--text-secondary); }
+
+  .start-btn {
+    width: 100%; margin-top: 16px; padding: 18px;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 16px; font-weight: 700;
+    color: #fff; background: var(--text-primary); border: none;
+    border-radius: var(--radius-sm); cursor: pointer; letter-spacing: 0.08em;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .start-btn:active { transform: scale(0.98); opacity: 0.85; }
+
+  /* 各泊ブロック */
+  .night-block {
+    background: var(--surface); border: 1px solid var(--border);
+    border-radius: var(--radius); padding: 20px 24px;
+    box-shadow: var(--shadow); margin-bottom: 12px;
+    animation: slideUp 0.2s ease both;
+  }
+  @keyframes slideUp {
+    from { opacity: 0; transform: translateY(8px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  .night-header {
+    display: flex; align-items: center;
+    justify-content: space-between; margin-bottom: 14px;
+    flex-wrap: wrap; gap: 8px;
+  }
+  .night-title { font-size: 15px; font-weight: 700; color: var(--text-primary); }
+
+  /* コピーボタン */
+  .copy-btn {
+    font-family: 'Noto Sans JP', sans-serif;
+    font-size: 12px; font-weight: 700;
+    color: var(--text-secondary);
+    background: var(--bg); border: 1.5px solid var(--border);
+    border-radius: 99px; padding: 5px 14px;
+    cursor: pointer; transition: background 0.15s, color 0.15s, border-color 0.15s;
+    white-space: nowrap;
+  }
+  .copy-btn:hover { background: var(--border); }
+  .copy-btn.copied {
+    background: var(--green-light); border-color: var(--green-border);
+    color: var(--green);
+  }
+
+  .input-row {
+    display: grid; grid-template-columns: 1fr auto 1fr;
+    gap: 10px; align-items: start;
+  }
+  .input-group label {
+    font-size: 12px; font-weight: 700; color: var(--text-muted);
+    display: block; margin-bottom: 6px; letter-spacing: 0.04em;
+  }
+  .price-wrap { display: flex; align-items: center; gap: 6px; }
+  .price-input {
+    font-family: 'DM Mono', monospace; font-size: 20px; font-weight: 500;
+    width: 100%; padding: 12px; border: 2px solid var(--border);
+    border-radius: var(--radius-sm); background: var(--bg);
+    color: var(--text-primary); outline: none;
+    transition: border-color 0.15s, background 0.15s;
+    -moz-appearance: textfield;
+  }
+  .price-input::-webkit-outer-spin-button,
+  .price-input::-webkit-inner-spin-button { -webkit-appearance: none; }
+  .price-input:focus { border-color: var(--text-primary); background: #fff; }
+  /* コピーされたとき */
+  .price-input.flash {
+    border-color: var(--green); background: var(--green-light);
+    transition: none;
+  }
+
+  .price-unit-sm { font-size: 13px; font-weight: 700; color: var(--text-secondary); flex-shrink: 0; }
+
+  .sep {
+    display: flex; align-items: center; justify-content: center;
+    padding-top: 24px; color: var(--text-muted); font-size: 18px;
+  }
+
+  .mini-counter {
+    display: flex; align-items: center;
+    border: 2px solid var(--border); border-radius: var(--radius-sm);
+    overflow: hidden; background: var(--bg); height: 50px;
+  }
+  /* コピーされたとき */
+  .mini-counter.flash { border-color: var(--green); background: var(--green-light); transition: none; }
+
+  .mini-btn {
+    width: 44px; height: 100%; border: none; background: transparent;
+    font-size: 22px; font-weight: 300; color: var(--text-secondary);
+    cursor: pointer; display: flex; align-items: center; justify-content: center;
+    user-select: none; -webkit-user-select: none; transition: background 0.1s; flex-shrink: 0;
+  }
+  .mini-btn:active { background: var(--border); }
+  .mini-center {
+    flex: 1; display: flex; align-items: baseline;
+    justify-content: center; gap: 3px;
+  }
+  .mini-num {
+    font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500;
+    color: var(--text-primary); min-width: 28px; text-align: center;
+  }
+  .mini-unit { font-size: 12px; font-weight: 700; color: var(--text-secondary); }
+
+  .judge-btn {
+    width: 100%; margin-top: 20px; padding: 18px;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 16px; font-weight: 700;
+    color: #fff; background: var(--text-primary); border: none;
+    border-radius: var(--radius-sm); cursor: pointer; letter-spacing: 0.08em;
+    transition: opacity 0.15s, transform 0.1s;
+  }
+  .judge-btn:active { transform: scale(0.98); opacity: 0.85; }
+
+  /* 結果 */
+  .result-section { display: none; animation: slideUp 0.25s ease; }
+
+  .night-result {
+    border-radius: var(--radius); padding: 16px 20px; margin-bottom: 10px;
+    display: flex; align-items: center; gap: 14px; box-shadow: var(--shadow);
+  }
+  .night-result.taxable { background: var(--red-light); border: 1.5px solid var(--red-border); }
+  .night-result.exempt  { background: var(--green-light); border: 1.5px solid var(--green-border); }
+  .nr-left { flex: 1; }
+  .nr-night { font-size: 12px; font-weight: 700; color: var(--text-muted); margin-bottom: 2px; }
+  .nr-detail { font-size: 12px; color: var(--text-secondary); margin-top: 4px; line-height: 1.5; }
+  .nr-badge {
+    font-size: 11px; font-weight: 700; letter-spacing: 0.08em;
+    padding: 4px 12px; border-radius: 99px; flex-shrink: 0;
+  }
+  .taxable .nr-badge { background: var(--red); color: #fff; }
+  .exempt  .nr-badge { background: var(--green); color: #fff; }
+  .nr-tax {
+    font-family: 'DM Mono', monospace; font-size: 22px; font-weight: 500;
+    text-align: right; flex-shrink: 0; min-width: 80px;
+  }
+  .taxable .nr-tax { color: var(--red); }
+  .exempt  .nr-tax { color: var(--green); }
+
+  .total-card {
+    border-radius: var(--radius); padding: 28px 24px;
+    margin-bottom: 14px; box-shadow: var(--shadow-lg);
+  }
+  .total-card.has-tax { background: var(--red-light); border: 2px solid var(--red-border); }
+  .total-card.no-tax  { background: var(--green-light); border: 2px solid var(--green-border); }
+  .total-label { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--text-muted); margin-bottom: 8px; }
+  .total-headline { font-size: 16px; font-weight: 700; color: var(--text-primary); margin-bottom: 6px; }
+  .total-amount {
+    font-family: 'DM Mono', monospace; font-size: 56px; font-weight: 500;
+    letter-spacing: -0.02em; line-height: 1.1; margin-bottom: 22px;
+  }
+  .has-tax .total-amount { color: var(--red); }
+  .no-tax  .total-amount { color: var(--green); }
+
+  .total-breakdown { background: rgba(255,255,255,0.65); border-radius: var(--radius-sm); padding: 14px 16px; }
+  .tb-row {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; padding: 5px 0; color: var(--text-secondary);
+  }
+  .tb-row .tbval { font-family: 'DM Mono', monospace; font-size: 14px; font-weight: 500; color: var(--text-primary); }
+  .tb-divider { border: none; border-top: 1px solid var(--border); margin: 6px 0; }
+  .tb-row.tb-total { font-weight: 700; font-size: 14px; color: var(--text-primary); padding-top: 8px; }
+
+  .action-card {
+    background: var(--surface); border-radius: var(--radius);
+    padding: 24px; margin-bottom: 14px; box-shadow: var(--shadow);
+  }
+  .action-card.has-tax { border: 1px solid var(--red-border); }
+  .action-card.no-tax  { border: 1px solid var(--green-border); }
+  .action-title { font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--text-muted); margin-bottom: 16px; }
+  .steps { list-style: none; }
+  .steps li {
+    display: flex; gap: 14px; align-items: flex-start;
+    padding: 10px 0; border-bottom: 1px solid var(--border);
+    font-size: 14px; line-height: 1.6; color: var(--text-primary);
+  }
+  .steps li:last-child { border-bottom: none; padding-bottom: 0; }
+  .step-num {
+    width: 26px; height: 26px; border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; flex-shrink: 0; margin-top: 2px;
+  }
+  .has-tax .step-num { background: var(--red); color: #fff; }
+  .no-tax  .step-num { background: var(--green); color: #fff; }
+
+  .reset-btn {
+    width: 100%; padding: 16px;
+    font-family: 'Noto Sans JP', sans-serif; font-size: 14px; font-weight: 700;
+    color: var(--text-secondary); background: transparent;
+    border: 2px solid var(--border); border-radius: var(--radius-sm);
+    cursor: pointer; margin-bottom: 16px; display: none; transition: background 0.15s;
+  }
+  .reset-btn:hover { background: var(--border); }
+
+  .footer-note { font-size: 12px; color: var(--text-muted); text-align: center; line-height: 1.8; margin-top: 8px; }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <span class="header-label">長野県宿泊税　キャビン・ケビン専用</span>
+    <h1>宿泊税 判定ツール</h1>
+    <p class="sub">令和8年6月1日〜　／　1人1泊 200円</p>
+  </div>
+
+  <!-- STEP1 泊数 -->
+  <div class="card" id="step1Card">
+    <div class="card-title">STEP 1　泊数を設定してください</div>
+    <span class="nights-label">何泊ですか？</span>
+    <span class="nights-hint">確認書「ご利用日」欄の泊数を確認</span>
+    <div class="counter">
+      <button class="counter-btn" onclick="changeNights(-1)">−</button>
+      <div class="counter-center">
+        <span class="counter-num" id="nightsDisplay">1</span>
+        <span class="counter-unit">泊</span>
+      </div>
+      <button class="counter-btn" onclick="changeNights(1)">＋</button>
+    </div>
+    <button class="start-btn" onclick="buildNightInputs()">次へ　→　各泊の料金・人数を入力</button>
+  </div>
+
+  <!-- STEP2 各泊入力 -->
+  <div id="step2Area" style="display:none;">
+    <div id="nightInputs"></div>
+    <button class="judge-btn" onclick="calculate()">判　定　する</button>
+  </div>
+
+  <!-- 結果 -->
+  <div class="result-section" id="resultSection">
+    <div id="nightResults"></div>
+    <div class="total-card" id="totalCard">
+      <div class="total-label">チェックイン時の徴収合計</div>
+      <div class="total-headline" id="totalHeadline"></div>
+      <div class="total-amount" id="totalAmount"></div>
+      <div class="total-breakdown" id="totalBreakdown"></div>
+    </div>
+    <div class="action-card" id="actionCard">
+      <div class="action-title">スタッフ対応手順</div>
+      <ul class="steps" id="actionSteps"></ul>
+    </div>
+  </div>
+
+  <button class="reset-btn" id="resetBtn" onclick="resetAll()">← 次のお客様（リセット）</button>
+
+  <div class="footer-note">
+    免税点：1人あたり宿泊料（税抜）が 6,000円未満（1泊ごとに判定）<br>
+    税率：1人1泊 200円（令和8年6月〜令和11年5月）<br>
+    環境保全費・オプション料・ペットは計算に含めない
+  </div>
+
+</div>
+
+<script>
+  let nightsCount = 1;
+  let personCounts = [1];
+
+  function changeNights(delta) {
+    nightsCount = Math.max(1, Math.min(14, nightsCount + delta));
+    document.getElementById('nightsDisplay').textContent = nightsCount;
+  }
+
+  function changePersonCount(idx, delta) {
+    personCounts[idx] = Math.max(1, personCounts[idx] + delta);
+    document.getElementById(`pcount_${idx}`).textContent = personCounts[idx];
+  }
+
+  // 前の泊の内容をコピー
+  function copyFromPrev(idx) {
+    // 料金コピー
+    const prevPrice = document.getElementById(`price_${idx - 1}`).value;
+    const thisPrice = document.getElementById(`price_${idx}`);
+    thisPrice.value = prevPrice;
+
+    // 人数コピー
+    personCounts[idx] = personCounts[idx - 1];
+    document.getElementById(`pcount_${idx}`).textContent = personCounts[idx];
+
+    // フラッシュアニメーション
+    thisPrice.classList.add('flash');
+    document.getElementById(`mcounter_${idx}`).classList.add('flash');
+    setTimeout(() => {
+      thisPrice.classList.remove('flash');
+      document.getElementById(`mcounter_${idx}`).classList.remove('flash');
+    }, 600);
+
+    // ボタンを一瞬「コピーしました」表示
+    const btn = document.getElementById(`copybtn_${idx}`);
+    btn.textContent = '✓ コピーしました';
+    btn.classList.add('copied');
+    setTimeout(() => {
+      btn.textContent = `↑ ${idx}泊目と同じ`;
+      btn.classList.remove('copied');
+    }, 1500);
+  }
+
+  function buildNightInputs() {
+    while (personCounts.length < nightsCount) personCounts.push(personCounts[personCounts.length - 1]);
+    personCounts = personCounts.slice(0, nightsCount);
+
+    document.getElementById('step1Card').style.display = 'none';
+    document.getElementById('step2Area').style.display = 'block';
+
+    const container = document.getElementById('nightInputs');
+    container.innerHTML = '';
+
+    for (let i = 0; i < nightsCount; i++) {
+      const block = document.createElement('div');
+      block.className = 'night-block';
+      block.style.animationDelay = `${i * 0.06}s`;
+
+      // コピーボタンは2泊目以降に表示
+      const copyBtnHTML = i > 0
+        ? `<button class="copy-btn" id="copybtn_${i}" onclick="copyFromPrev(${i})">↑ ${i}泊目と同じ</button>`
+        : `<span style="font-size:12px; color:var(--text-muted); font-weight:700;">確認書 1行目</span>`;
+
+      block.innerHTML = `
+        <div class="night-header">
+          <span class="night-title">${i + 1}泊目</span>
+          ${copyBtnHTML}
+        </div>
+        <div class="input-row">
+          <div class="input-group">
+            <label>税込宿泊料</label>
+            <div class="price-wrap">
+              <input class="price-input" type="number" id="price_${i}"
+                placeholder="23000" min="0" inputmode="numeric">
+              <span class="price-unit-sm">円</span>
+            </div>
+          </div>
+          <div class="sep">／</div>
+          <div class="input-group">
+            <label>宿泊人数（大人＋子供）</label>
+            <div class="mini-counter" id="mcounter_${i}">
+              <button class="mini-btn" onclick="changePersonCount(${i}, -1)">−</button>
+              <div class="mini-center">
+                <span class="mini-num" id="pcount_${i}">${personCounts[i]}</span>
+                <span class="mini-unit">名</span>
+              </div>
+              <button class="mini-btn" onclick="changePersonCount(${i}, 1)">＋</button>
+            </div>
+          </div>
+        </div>
+      `;
+      container.appendChild(block);
+    }
+  }
+
+  function calculate() {
+    const fmt = n => n.toLocaleString('ja-JP');
+    let totalTax = 0;
+    let nightResultsHTML = '';
+    let breakdownRows = '';
+    let hasError = false;
+    const results = [];
+
+    for (let i = 0; i < nightsCount; i++) {
+      const priceRaw = document.getElementById(`price_${i}`).value;
+      const priceTaxIn = parseInt(priceRaw);
+      const persons = personCounts[i];
+
+      if (!priceRaw || isNaN(priceTaxIn) || priceTaxIn <= 0) {
+        alert(`${i + 1}泊目の宿泊料を入力してください。`);
+        hasError = true;
+        break;
+      }
+
+      const priceTaxOut = Math.floor(priceTaxIn / 1.1);
+      const perPerson   = Math.floor(priceTaxOut / persons);
+      const isTaxable   = perPerson >= 6000;
+      const tax         = isTaxable ? 200 * persons : 0;
+      totalTax += tax;
+      results.push({ i, priceTaxIn, priceTaxOut, perPerson, persons, isTaxable, tax });
+    }
+
+    if (hasError) return;
+
+    results.forEach(r => {
+      nightResultsHTML += `
+        <div class="night-result ${r.isTaxable ? 'taxable' : 'exempt'}">
+          <div class="nr-left">
+            <div class="nr-night">${r.i + 1}泊目</div>
+            <div class="nr-detail">
+              税込 ${fmt(r.priceTaxIn)}円　税抜 ${fmt(r.priceTaxOut)}円　${r.persons}名<br>
+              1人あたり ${fmt(r.perPerson)}円
+            </div>
+          </div>
+          <span class="nr-badge">${r.isTaxable ? '課税' : '免税'}</span>
+          <span class="nr-tax">${r.isTaxable ? '¥'+fmt(r.tax) : '¥0'}</span>
+        </div>
+      `;
+      breakdownRows += `
+        <div class="tb-row">
+          <span>${r.i + 1}泊目（${r.persons}名 × ${r.isTaxable ? '200円' : '免税'}）</span>
+          <span class="tbval">${r.isTaxable ? fmt(r.tax)+' 円' : '免税'}</span>
+        </div>
+      `;
+    });
+
+    const hasTax = totalTax > 0;
+    const cls = hasTax ? 'has-tax' : 'no-tax';
+
+    document.getElementById('step2Area').style.display = 'none';
+    const rs = document.getElementById('resultSection');
+    rs.style.display = 'block';
+    document.getElementById('resetBtn').style.display = 'block';
+
+    document.getElementById('nightResults').innerHTML = nightResultsHTML;
+
+    document.getElementById('totalCard').className = 'total-card ' + cls;
+    document.getElementById('actionCard').className = 'action-card ' + cls;
+
+    document.getElementById('totalHeadline').textContent = hasTax
+      ? 'チェックイン時に宿泊税をまとめて徴収してください'
+      : '宿泊税の徴収は不要です（全泊免税）';
+
+    document.getElementById('totalAmount').textContent = hasTax
+      ? `¥ ${fmt(totalTax)}` : '¥ 0';
+
+    document.getElementById('totalBreakdown').innerHTML = `
+      ${breakdownRows}
+      <hr class="tb-divider">
+      <div class="tb-row tb-total">
+        <span>合計徴収額</span>
+        <span class="tbval">${hasTax ? fmt(totalTax)+' 円' : '¥0（全泊免税）'}</span>
+      </div>
+    `;
+
+    const taxBreakdown = results
+      .filter(r => r.isTaxable)
+      .map(r => `${r.i+1}泊目 ${r.persons}名×200円＝${fmt(r.tax)}円`)
+      .join('、');
+
+    const steps = hasTax ? [
+      `お客様に「宿泊税が合計 <strong>${fmt(totalTax)}円</strong> かかります」とご案内し、現金でお預かりする`,
+      `POSレジに 宿泊税 <strong>${fmt(totalTax)}円</strong> を打ち込む（${taxBreakdown}）`,
+      `領収書に宿泊税 <strong>${fmt(totalTax)}円</strong> を明記して発行する`,
+      `日報の宿泊税欄に内訳（${taxBreakdown}）と合計 <strong>${fmt(totalTax)}円</strong> を記入する`,
+    ] : [
+      `宿泊税の案内・請求は不要（全泊免税対象）`,
+      `領収書への宿泊税の記載は不要`,
+      `日報の宿泊税欄に各泊「免税」と人数を記入する`,
+    ];
+
+    document.getElementById('actionSteps').innerHTML = steps
+      .map((s, i) => `<li><span class="step-num">${i+1}</span><span>${s}</span></li>`)
+      .join('');
+  }
+
+  function resetAll() {
+    nightsCount = 1;
+    personCounts = [1];
+    document.getElementById('nightsDisplay').textContent = '1';
+    document.getElementById('step1Card').style.display = 'block';
+    document.getElementById('step2Area').style.display = 'none';
+    document.getElementById('resultSection').style.display = 'none';
+    document.getElementById('resetBtn').style.display = 'none';
+    document.getElementById('nightInputs').innerHTML = '';
+    document.getElementById('nightResults').innerHTML = '';
+  }
+</script>
+</body>
+</html>
