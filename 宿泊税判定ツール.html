@@ -459,6 +459,34 @@
 
     if (hasError) return;
 
+    // 課税人数の合計（泊数×人数）を計算
+    const totalTaxablePersons = results.reduce((sum, r) => sum + (r.isTaxable ? r.persons : 0), 0);
+    const totalExemptPersons  = results.reduce((sum, r) => sum + (!r.isTaxable ? r.persons : 0), 0);
+
+    // 課税人数の内訳テキスト（連泊対応）
+    const taxableNights = results.filter(r => r.isTaxable);
+    let taxablePersonsText = '';
+    if (taxableNights.length === 0) {
+      taxablePersonsText = '0名';
+    } else if (nightsCount === 1) {
+      taxablePersonsText = `${totalTaxablePersons}名`;
+    } else {
+      const breakdown = taxableNights.map(r => `${r.persons}名×${r.i+1}泊目`).join('＋');
+      taxablePersonsText = `${totalTaxablePersons}名（${breakdown}）`;
+    }
+
+    // 免税人数の内訳テキスト
+    const exemptNights = results.filter(r => !r.isTaxable);
+    let exemptPersonsText = '';
+    if (exemptNights.length === 0) {
+      exemptPersonsText = '0名';
+    } else if (nightsCount === 1) {
+      exemptPersonsText = `${totalExemptPersons}名`;
+    } else {
+      const breakdown = exemptNights.map(r => `${r.persons}名×${r.i+1}泊目`).join('＋');
+      exemptPersonsText = `${totalExemptPersons}名（${breakdown}）`;
+    }
+
     results.forEach(r => {
       nightResultsHTML += `
         <div class="night-result ${r.isTaxable ? 'taxable' : 'exempt'}">
@@ -508,6 +536,28 @@
         <span>合計徴収額</span>
         <span class="tbval">${hasTax ? fmt(totalTax)+' 円' : '¥0（全泊免税）'}</span>
       </div>
+      <hr class="tb-divider">
+      <div class="tb-row" style="margin-top:4px; padding:10px 0 4px; border-top: 1px solid var(--border);">
+        <span style="font-weight:700; font-size:13px;">📋 メモへの記入内容</span>
+      </div>
+      <div class="tb-row">
+        <span>□課税　□免税</span>
+        <span class="tbval" style="color:${hasTax ? 'var(--red)' : 'var(--green)'}; font-weight:700;">
+          ${hasTax ? '✅ 課税' : '✅ 免税'}
+        </span>
+      </div>
+      <div class="tb-row">
+        <span>課税人数</span>
+        <span class="tbval">${taxablePersonsText}</span>
+      </div>
+      <div class="tb-row">
+        <span>免税人数</span>
+        <span class="tbval">${exemptPersonsText}</span>
+      </div>
+      <div class="tb-row">
+        <span>徴収金額</span>
+        <span class="tbval" style="font-weight:700;">${fmt(totalTax)} 円</span>
+      </div>
     `;
 
     const taxBreakdown = results
@@ -517,13 +567,15 @@
 
     const steps = hasTax ? [
       `お客様に「宿泊税が合計 <strong>${fmt(totalTax)}円</strong> かかります」とご案内し、現金でお預かりする`,
-      `POSレジに 宿泊税 <strong>${fmt(totalTax)}円</strong> を打ち込む（${taxBreakdown}）`,
+      `POSレジに 宿泊税 <strong>${fmt(totalTax)}円</strong> を打ち込む`,
       `領収書に宿泊税 <strong>${fmt(totalTax)}円</strong> を明記して発行する`,
-      `日報の宿泊税欄に内訳（${taxBreakdown}）と合計 <strong>${fmt(totalTax)}円</strong> を記入する`,
+      `メモに「課税・課税人数 ${taxablePersonsText}・徴収金額 ${fmt(totalTax)}円」を記入してホチキス止め`,
+      `レジ締め時に月計表の課税人数欄に <strong>${totalTaxablePersons}名</strong> を入力する`,
     ] : [
       `宿泊税の案内・請求は不要（全泊免税対象）`,
       `領収書への宿泊税の記載は不要`,
-      `日報の宿泊税欄に各泊「免税」と人数を記入する`,
+      `メモに「免税・免税人数 ${exemptPersonsText}・徴収金額 0円」を記入してホチキス止め`,
+      `レジ締め時に月計表の免税人数欄に <strong>${totalExemptPersons}名</strong> を入力する`,
     ];
 
     document.getElementById('actionSteps').innerHTML = steps
